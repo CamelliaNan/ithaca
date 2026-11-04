@@ -1,6 +1,6 @@
-// Folio 的 App 图标：墨蓝底上一页带折角的米色稿纸，衬线大写 F，几行字和一个琥珀色光标。
+// Ithaca 的 App 图标：墨蓝底上一页带折角的米色稿纸，衬线大写 I，几行字和一个琥珀色光标。
 // 用法：swift tools/app-icon/render.swift <输出.png> [default|light|black]   （1024×1024，满版不留边，系统自己裁圆角）
-// light、black 是手机上能换的备选图标（10-09）：米白底 / 黑底，稿纸、F 和琥珀色光标不变
+// light、black 是手机上能换的备选图标：米白底 / 黑底，稿纸、字母和琥珀色光标不变
 import AppKit
 import CoreGraphics
 
@@ -74,11 +74,11 @@ ctx.setFillColor(color(0xE2D6BC))
 ctx.fillPath()
 ctx.restoreGState()
 
-// 衬线大写 F
+// 衬线大写 I
 let serif = NSFont.systemFont(ofSize: 330, weight: .bold).fontDescriptor.withDesign(.serif)
     .flatMap { NSFont(descriptor: $0, size: 330) } ?? NSFont(name: "Georgia-Bold", size: 330)!
 let ink = NSColor(cgColor: color(variant == "black" ? 0x1C1C1E : 0x1E2944))!
-let f = NSAttributedString(string: "F", attributes: [.font: serif, .foregroundColor: ink])
+let f = NSAttributedString(string: "I", attributes: [.font: serif, .foregroundColor: ink])
 let line = CTLineCreateWithAttributedString(f)
 ctx.textPosition = CGPoint(x: page.minX + 74, y: page.maxY - 330)
 CTLineDraw(line, ctx)
