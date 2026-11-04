@@ -1,0 +1,244 @@
+name: Folio
+options:
+  bundleIdPrefix: com.ethanys
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: zh-Hans
+packages:
+  FolioKit:
+    path: Packages/FolioKit
+  # 编辑器里把 LaTeX 公式画出来（MIT；Folio 第一个第三方库，只给 App 用，FolioKit 不依赖它）
+  SwiftMath:
+    url: https://github.com/mgriebling/SwiftMath.git
+    exactVersion: 1.7.3
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: YNMBJ5H736
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Folio:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Folio
+      # 和小组件扩展共用的（控件的动作）
+      - path: Shared
+    dependencies:
+      - package: FolioKit
+      - package: SwiftMath
+      # 分享扩展、小组件只有 iPhone / iPad 版
+      - target: FolioShare
+        destinationFilters: [iOS]
+      - target: FolioWidgets
+        destinationFilters: [iOS]
+      # Quick Look 预览两边都有
+      - target: FolioQuickLook
+      # MCP 的 stdio 桥（Mac），放进 App 包的 Contents/MacOS
+      - target: folio-mcp
+        destinationFilters: [macOS]
+        embed: true
+        copy:
+          destination: executables
+    info:
+      path: Folio/Info.plist
+      properties:
+        CFBundleDisplayName: Ithaca
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: 用面容 ID 解开 Ithaca 的密码锁
+        # 系统搜索里的「在 App 中搜索 → Folio」：把搜索词交给 Folio 的快速打开搜正文（iOS 17 起系统搜索自己不搜 textContent，Apple 的 bug）
+        CoreSpotlightContinuation: true
+        # folio:// 链接（Ulysses 的 x-callback-url：新建、追加、打开、搜索）
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ethanys.folio
+            CFBundleURLSchemes: [folio]
+        # 「打开方式 → Folio」（Ulysses §8.4 打开方式）：Word、网页、RTF、TextBundle 导入一份拷贝进文稿库，原文件不动。
+        # Markdown / 纯文本是「编辑」：Mac 上就地打开、改动写回原文件（好让用户把 .md 的默认打开方式设成 Folio；设置 → 打开方式）。
+        # 都排在「备选」：装了 Folio 不会自己抢走默认，要用户在设置里点一下才换
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Markdown
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [net.daringfireball.markdown, public.plain-text]
+          - CFBundleTypeName: Word
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [org.openxmlformats.wordprocessingml.document]
+          - CFBundleTypeName: 网页
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.html, public.rtf]
+          - CFBundleTypeName: TextBundle
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSTypeIsPackage: true
+            LSItemContentTypes: [org.textbundle.package, org.textbundle.textpack]
+        # 系统未必认得的类型：用到时按这份认（别的 App 声明过的话以它为准）
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: net.daringfireball.markdown
+            UTTypeDescription: Markdown
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [md, markdown, mdown, mkd]
+          - UTTypeIdentifier: org.textbundle.package
+            UTTypeDescription: TextBundle
+            UTTypeConformsTo: [com.apple.package, public.composite-content]
+            UTTypeTagSpecification:
+              public.filename-extension: [textbundle]
+          - UTTypeIdentifier: org.textbundle.textpack
+            UTTypeDescription: TextPack
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [textpack]
+        # 主屏快捷操作（长按图标，Ulysses §8.3）；「接着写」是 App 里按上次打开的那篇加的
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: com.ethanys.folio.new-sheet
+            UIApplicationShortcutItemTitle: 新建文稿
+            UIApplicationShortcutItemIconSymbolName: square.and.pencil
+          - UIApplicationShortcutItemType: com.ethanys.folio.search
+            UIApplicationShortcutItemTitle: 搜索
+            UIApplicationShortcutItemIconSymbolName: magnifyingglass
+        # iPad 上可以开几个窗口（Split View、台前调度）
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+    entitlements:
+      path: Folio/Folio.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.bookmarks.app-scope: true
+        # WKWebView 在沙盒里要这个才起得来（导出 PDF 用它排版）；文稿里的网络图片也靠它
+        com.apple.security.network.client: true
+        # MCP 服务器：在 127.0.0.1 上听
+        com.apple.security.network.server: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ethanys.folio
+        # 对外叫 Ithaca（App 包、菜单、主屏上的名字）；代码模块、Bundle ID、folio:// 链接、.folio.json 还是代号 Folio
+        PRODUCT_NAME: Ithaca
+        PRODUCT_MODULE_NAME: Folio
+        # iPhone / iPad 版另用一份：共享的钥匙串组（和分享扩展共用文稿库书签、分组列表）；Mac 版还是上面那份沙盒设置
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": Folio/Folio-iOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": Folio/Folio-iOS.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 手机上能换的备选图标（设置里「App 图标」）：米白底、黑底
+        "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]": "AppIcon-Light AppIcon-Black"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+
+  # 分享扩展（Ulysses §8.3）：别的 App 里「分享 → Folio」，网址、文字、图片存成一篇，放进收件箱或选的组
+  FolioShare:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: FolioShare
+    dependencies:
+      - package: FolioKit
+    info:
+      path: FolioShare/Info.plist
+      properties:
+        CFBundleDisplayName: Ithaca
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            # Safari 分享时先在网页里跑 GetPageInfo.js，拿到页面标题和选中的字
+            NSExtensionJavaScriptPreprocessingFile: GetPageInfo
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+    entitlements:
+      path: FolioShare/FolioShare.entitlements
+      properties:
+        # 和 App 共用的钥匙串组（文稿库书签、分组列表）；团队现成的描述文件就允许，不用建 App Group
+        keychain-access-groups: [YNMBJ5H736.com.ethanys.folio.shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ethanys.folio.share
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  # 小组件和控件（Ulysses §8.3）：新建文稿、收件箱、项目；控制中心的新建文稿、接着写、搜索。数据是 App 写进共享钥匙串的 WidgetSnapshot
+  FolioWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: FolioWidgets
+      - path: Shared
+    dependencies:
+      - package: FolioKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: FolioWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Ithaca
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: FolioWidgets/FolioWidgets.entitlements
+      properties:
+        keychain-access-groups: [YNMBJ5H736.com.ethanys.folio.shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ethanys.folio.widgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  # Quick Look 预览（Ulysses §8.3）：「文件」App、访达、Spotlight 里预览 .md、TextBundle、TextPack，按导出样式排好
+  folio-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - path: FolioMCPBridge
+    settings:
+      base:
+        PRODUCT_NAME: folio-mcp
+        PRODUCT_BUNDLE_IDENTIFIER: com.ethanys.folio.mcp-bridge
+        SKIP_INSTALL: YES
+  FolioQuickLook:
+    type: app-extension
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: FolioQuickLook
+    dependencies:
+      - package: FolioKit
+      - sdk: QuickLook.framework
+    info:
+      path: FolioQuickLook/Info.plist
+      properties:
+        CFBundleDisplayName: Ithaca
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewProvider
+          NSExtensionAttributes:
+            QLIsDataBasedPreview: true
+            QLSupportsSearchableItems: false
+            QLSupportedContentTypes: [net.daringfireball.markdown, org.textbundle.package, org.textbundle.textpack]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ethanys.folio.quicklook
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        # Mac 上扩展要沙盒；手机上不写这个（描述文件里没有）
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": FolioQuickLook/FolioQuickLook-mac.entitlements
