@@ -27,7 +27,7 @@ struct BlockTests {
     }
 
     @Test func 引用() {
-        let m = MarkupParser.parse(line: "> sage，不要回避我")
+        let m = MarkupParser.parse(line: "> 这是一句引用")
         #expect(m.block == .blockquote)
         #expect(m.marker == r(0, 2))
     }
