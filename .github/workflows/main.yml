@@ -1,0 +1,35 @@
+name: Ithaca macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/main.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Apple Silicon app
+        working-directory: app
+        run: |
+          set -eo pipefail
+          xcodebuild -version
+          brew install xcodegen
+          sed -i '' 's/com\.ethanys\./io.github.camellianan./g' project.yml
+          xcodegen generate
+          xcodebuild -quiet -project Folio.xcodeproj -scheme Folio -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath "$RUNNER_TEMP/build" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+          cd "$RUNNER_TEMP/build/Build/Products/Release"
+          codesign --force --deep --sign - Ithaca.app
+          codesign --verify --deep --strict Ithaca.app
+          ditto -c -k --keepParent Ithaca.app "$GITHUB_WORKSPACE/Ithaca.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ithaca-arm64
+          path: Ithaca.zip
+          retention-days: 7
+          if-no-files-found: error
